@@ -1,0 +1,17 @@
+# One-time setup: kind cluster, images, namespace, both slots, both Services.
+# Safe to re-run: the cluster is only created if it doesn't exist yet.
+- name: Set up the blue-green environment
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  roles:
+    - cluster
+    - images
+    - baseline
+  post_tasks:
+    - name: Announce done
+      ansible.builtin.debug:
+        msg: "STEP: setup complete -> blue v1 live on :{{ live_node_port }}"

@@ -1,0 +1,31 @@
+# Print the current release state: live/previous slot and ready pods per slot.
+- name: Show blue-green status
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  roles:
+    - live_state
+  tasks:
+    - name: Read slot deployments
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        label_selectors: ["app=bluegreen"]
+      register: deployments
+
+    - name: Announce live and previous
+      ansible.builtin.debug:
+        msg:
+          - "STEP: live={{ live_slot }} {{ live_version }}"
+          - "STEP: previous={{ (previous_slot ~ ' ' ~ previous_version) if previous_slot else 'none' }}"
+
+    - name: Announce slot readiness
+      ansible.builtin.debug:
+        msg: >-
+          STEP: {{ item.metadata.labels.slot }} {{ item.metadata.labels.version }}
+          ready {{ item.status.readyReplicas | default(0) }}/{{ item.spec.replicas }}
+      loop: "{{ deployments.resources | sort(attribute='metadata.name') }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"

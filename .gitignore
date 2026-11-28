@@ -12,3 +12,6 @@ dist/
 .idea/
 .vscode/*
 .DS_Store
+
+# Ansible collections installed locally (ansible-galaxy -p collections)
+infra/ansible/collections/

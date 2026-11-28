@@ -1,0 +1,16 @@
+# Build every app version with Docker and side-load it into the kind nodes (no registry).
+- name: Announce building images
+  ansible.builtin.debug:
+    msg: "STEP: building images {{ versions | join(', ') }}"
+
+- name: Build image {{ app_image }}
+  ansible.builtin.command: >-
+    docker build -q --build-arg APP_VERSION={{ item }} -t {{ app_image }}:{{ item }} {{ app_dir }}
+  loop: "{{ versions }}"
+  changed_when: false
+
+- name: Load image into kind
+  ansible.builtin.command: kind load docker-image {{ app_image }}:{{ item }} --name {{ cluster_name }}
+  loop: "{{ versions }}"
+  register: kind_load
+  changed_when: "'already present' not in (kind_load.stdout + kind_load.stderr)"

@@ -1,0 +1,69 @@
+# Baseline state: Blue = v1 live (3 replicas), Green = v1 at 0 replicas,
+# app-live -> blue, app-preview -> green, no previous release.
+- name: Announce applying baseline
+  ansible.builtin.debug:
+    msg: "STEP: baseline -> blue v1 live, green idle"
+
+- name: Apply namespace
+  kubernetes.core.k8s:
+    definition: "{{ lookup('ansible.builtin.template', templates_dir ~ '/namespace.yaml.j2') | from_yaml }}"
+
+# Two tasks rather than a loop: overriding `replicas` per item would shadow the group var it reads.
+- name: Apply blue deployment (v1, live)
+  kubernetes.core.k8s:
+    definition: "{{ lookup('ansible.builtin.template', templates_dir ~ '/deployment.yaml.j2') | from_yaml }}"
+  vars:
+    slot: blue
+    version: v1
+
+- name: Apply green deployment (v1, scaled to 0)
+  kubernetes.core.k8s:
+    definition: "{{ lookup('ansible.builtin.template', templates_dir ~ '/deployment.yaml.j2') | from_yaml }}"
+  vars:
+    slot: green
+    version: v1
+    replicas: 0
+
+- name: Build baseline release annotations
+  ansible.builtin.set_fact:
+    baseline_annotations: >-
+      {{ dict([
+           (annotation_prefix ~ '/live-slot', 'blue'),
+           (annotation_prefix ~ '/live-version', 'v1'),
+           (annotation_prefix ~ '/previous-slot', ''),
+           (annotation_prefix ~ '/previous-version', '')
+         ]) }}
+
+- name: Apply services
+  kubernetes.core.k8s:
+    definition: "{{ lookup('ansible.builtin.template', templates_dir ~ '/service.yaml.j2') | from_yaml }}"
+  vars:
+    name: "{{ item.name }}"
+    slot: "{{ item.slot }}"
+    node_port: "{{ item.node_port }}"
+    annotations: "{{ item.annotations }}"
+  loop:
+    - name: app-live
+      slot: blue
+      node_port: "{{ live_node_port }}"
+      annotations: "{{ baseline_annotations }}"
+    - name: app-preview
+      slot: green
+      node_port: "{{ preview_node_port }}"
+      annotations: {}
+
+- name: Announce waiting for blue
+  ansible.builtin.debug:
+    msg: "STEP: waiting for blue to have {{ replicas }} ready pods"
+
+- name: Wait for blue to be ready
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    name: app-blue
+  register: blue_deploy
+  until: >-
+    blue_deploy.resources | length > 0 and
+    (blue_deploy.resources[0].status.readyReplicas | default(0)) == (replicas | int) and
+    (blue_deploy.resources[0].status.updatedReplicas | default(0)) == (replicas | int)
+  retries: "{{ (ready_timeout_s / 2) | int }}"
+  delay: 2

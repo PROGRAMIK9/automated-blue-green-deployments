@@ -1,0 +1,21 @@
+# Create the kind cluster only if it doesn't exist yet, then wait for every node to be Ready.
+- name: List kind clusters
+  ansible.builtin.command: kind get clusters
+  register: kind_clusters
+  changed_when: false
+
+- name: Create kind cluster {{ cluster_name }}
+  when: cluster_name not in kind_clusters.stdout_lines
+  block:
+    - name: Announce creating kind cluster
+      ansible.builtin.debug:
+        msg: "STEP: creating kind cluster {{ cluster_name }} (1 control-plane + 2 workers)"
+
+    - name: Create kind cluster
+      ansible.builtin.command: kind create cluster --name {{ cluster_name }} --config {{ kind_config }}
+      changed_when: true
+
+- name: Wait for all nodes to be Ready
+  ansible.builtin.command: >-
+    kubectl --context {{ kube_context }} wait --for=condition=Ready nodes --all --timeout=180s
+  changed_when: false

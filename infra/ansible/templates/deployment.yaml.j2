@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-{{ slot }}
+  namespace: {{ namespace }}
+  labels:
+    app: bluegreen
+    slot: {{ slot }}
+    version: {{ version }}
+spec:
+  replicas: {{ replicas }}
+  selector:
+    matchLabels:
+      app: bluegreen
+      slot: {{ slot }}
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: bluegreen
+        slot: {{ slot }}
+        version: {{ version }}
+    spec:
+      terminationGracePeriodSeconds: 5
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: bluegreen
+              slot: {{ slot }}
+      containers:
+        - name: app
+          image: {{ app_image }}:{{ version }}
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: SLOT
+              value: "{{ slot }}"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: CRASH_ON_START
+              value: "{{ fault_crash_on_start | bool | lower }}"
+            - name: SMOKE_FAIL
+              value: "{{ fault_smoke_fail | bool | lower }}"
+            - name: FAIL_AFTER_REQUESTS
+              value: "{{ fault_fail_after_requests | int }}"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi

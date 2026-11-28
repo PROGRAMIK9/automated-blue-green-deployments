@@ -1,0 +1,14 @@
+# Return to the baseline (Blue v1 live, Green at 0) without recreating the cluster or images.
+- name: Reset to baseline
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  roles:
+    - baseline
+  post_tasks:
+    - name: Announce done
+      ansible.builtin.debug:
+        msg: "STEP: reset complete -> blue v1 live"

@@ -1,0 +1,32 @@
+# Shared settings for every playbook. Later playbooks rely on these names.
+cluster_name: bluegreen
+kube_context: kind-bluegreen
+namespace: bluegreen
+
+app_image: bluegreen-app
+versions: [v1, v2, v3]
+replicas: 3
+
+live_node_port: 30080
+preview_node_port: 30081
+live_url: "http://127.0.0.1:{{ live_node_port }}/"
+preview_url: "http://127.0.0.1:{{ preview_node_port }}/"
+
+ready_timeout_s: 60
+smoke_requests: 10
+watch_requests: 40
+watch_interval_s: 0.5
+error_threshold: 0.10
+
+annotation_prefix: bluegreen.rvce
+slots: [blue, green]
+
+repo_root: "{{ playbook_dir }}/../../.."
+templates_dir: "{{ playbook_dir }}/../templates"
+app_dir: "{{ repo_root }}/infra/app"
+kind_config: "{{ repo_root }}/infra/kind/cluster.yaml"
+
+# Fault-injection defaults (overridden per release).
+fault_crash_on_start: false
+fault_smoke_fail: false
+fault_fail_after_requests: 0

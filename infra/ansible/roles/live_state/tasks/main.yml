@@ -1,0 +1,24 @@
+# Read which slot is live from the app-live Service (the source of truth) and its annotations.
+# Sets: live_slot, idle_slot, live_version, previous_slot, previous_version, live_annotations.
+- name: Read app-live service
+  kubernetes.core.k8s_info:
+    kind: Service
+    name: app-live
+  register: live_svc
+
+- name: Fail if the cluster is not set up
+  ansible.builtin.fail:
+    msg: "REASON: cluster not set up (no app-live service); run setup first"
+  when: live_svc.resources | length == 0
+
+- name: Set live state facts
+  ansible.builtin.set_fact:
+    live_annotations: "{{ _ann }}"
+    live_slot: "{{ _slot }}"
+    idle_slot: "{{ 'green' if _slot == 'blue' else 'blue' }}"
+    live_version: "{{ _ann[annotation_prefix ~ '/live-version'] | default('') }}"
+    previous_slot: "{{ _ann[annotation_prefix ~ '/previous-slot'] | default('') }}"
+    previous_version: "{{ _ann[annotation_prefix ~ '/previous-version'] | default('') }}"
+  vars:
+    _ann: "{{ live_svc.resources[0].metadata.annotations | default({}) }}"
+    _slot: "{{ live_svc.resources[0].spec.selector.slot }}"
