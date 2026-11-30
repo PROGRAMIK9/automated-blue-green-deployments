@@ -1,0 +1,66 @@
+# Gate 1: readiness. Gate 2: smoke test through app-preview.
+# Each failure ends in a `fail` whose msg starts with REASON:.
+- name: Announce readiness wait
+  ansible.builtin.debug:
+    msg: "STEP: waiting for {{ target_slot }} {{ version }} to be ready (timeout {{ ready_timeout_s }}s)"
+
+- name: Wait for rollout (stops early if pods crash or the image is missing)
+  kubernetes.core.k8s_info:
+    kind: Pod
+    label_selectors:
+      - "app=bluegreen"
+      - "slot={{ target_slot }}"
+  register: slot_pods
+  until: (slot_pods.resources | rollout_status(version, replicas)).state != 'progressing'
+  retries: "{{ (ready_timeout_s | int / 2) | int }}"
+  delay: 2
+  failed_when: false
+
+- name: Evaluate rollout
+  ansible.builtin.set_fact:
+    rollout: "{{ slot_pods.resources | default([]) | rollout_status(version, replicas) }}"
+
+- name: Fail if the new version crashed or its image is missing
+  ansible.builtin.fail:
+    msg: "REASON: {{ rollout.reason }}"
+  when: rollout.state == 'failed'
+
+- name: Fail on readiness timeout
+  ansible.builtin.fail:
+    msg: "REASON: readiness timeout after {{ ready_timeout_s }}s ({{ rollout.reason }})"
+  when: rollout.state != 'ready'
+
+- name: Announce ready
+  ansible.builtin.debug:
+    msg: "STEP: {{ target_slot }} {{ version }} ready ({{ rollout.ready }}/{{ replicas }})"
+
+- name: Announce smoke test
+  ansible.builtin.debug:
+    msg: "STEP: smoke testing {{ version }} via app-preview :{{ preview_node_port }} ({{ smoke_requests }} requests)"
+
+- name: Smoke test request
+  ansible.builtin.uri:
+    url: "{{ preview_url }}"
+    headers:
+      X-Bluegreen-Smoke: "1"
+    return_content: true
+    status_code: [200, 500, 502, 503, 504]
+    timeout: 3
+  loop: "{{ range(smoke_requests | int) | list }}"
+  loop_control:
+    label: "smoke {{ item + 1 }}/{{ smoke_requests }}"
+  register: smoke
+  failed_when: false
+
+- name: Evaluate smoke test
+  ansible.builtin.set_fact:
+    smoke_result: "{{ smoke.results | smoke_summary(version) }}"
+
+- name: Fail if the smoke test did not pass
+  ansible.builtin.fail:
+    msg: "REASON: smoke test failed ({{ smoke_result.ok }}/{{ smoke_result.total }} ok)"
+  when: smoke_result.ok != smoke_result.total
+
+- name: Announce smoke passed
+  ansible.builtin.debug:
+    msg: "STEP: smoke test passed ({{ smoke_result.ok }}/{{ smoke_result.total }} ok)"

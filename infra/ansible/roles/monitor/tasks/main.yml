@@ -1,0 +1,27 @@
+# Watch window after the switch: send real requests to app-live and measure the error ratio.
+# Sets: watch_error_ratio.
+- name: Announce watch window
+  ansible.builtin.debug:
+    msg: >-
+      STEP: watching app-live for {{ (watch_requests | int * watch_interval_s | float) | round(0) | int }}s
+      ({{ watch_requests }} requests, rollback if errors > {{ (error_threshold | float * 100) | int }}%)
+
+- name: Watch request
+  ansible.builtin.uri:
+    url: "{{ live_url }}"
+    status_code: [200, 500, 502, 503, 504]
+    timeout: 2
+  loop: "{{ range(watch_requests | int) | list }}"
+  loop_control:
+    label: "watch {{ item + 1 }}/{{ watch_requests }}"
+    pause: "{{ watch_interval_s | float }}"
+  register: watch
+  failed_when: false
+
+- name: Evaluate watch window
+  ansible.builtin.set_fact:
+    watch_error_ratio: "{{ watch.results | error_ratio }}"
+
+- name: Announce watch result
+  ansible.builtin.debug:
+    msg: "STEP: watch window errors {{ (watch_error_ratio | float * 100) | round(1) }}%"

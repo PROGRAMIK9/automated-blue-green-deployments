@@ -1,0 +1,11 @@
+# Scale one slot's Deployment. Vars: scale_slot, scale_replicas.
+- name: Scale app-{{ scale_slot }} to {{ scale_replicas }}
+  kubernetes.core.k8s_scale:
+    kind: Deployment
+    name: "app-{{ scale_slot }}"
+    replicas: "{{ scale_replicas | int }}"
+    wait: false
+
+- name: Announce scaled slot
+  ansible.builtin.debug:
+    msg: "STEP: scaled {{ scale_slot }} to {{ scale_replicas }}"

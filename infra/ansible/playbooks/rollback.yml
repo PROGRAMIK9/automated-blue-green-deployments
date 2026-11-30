@@ -1,0 +1,16 @@
+# Manual rollback: send traffic back to the previous release, if it still has ready pods.
+- name: Roll back to the previous release
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  tasks:
+    - name: Roll back
+      ansible.builtin.include_role:
+        name: rollback
+
+    - name: Announce done
+      ansible.builtin.debug:
+        msg: "STEP: rollback complete"

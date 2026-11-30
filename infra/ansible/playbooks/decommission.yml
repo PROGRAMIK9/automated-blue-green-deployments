@@ -1,0 +1,17 @@
+# Free the standby: scale the idle slot to 0 (the old release can no longer be rolled back to).
+- name: Free the standby slot
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  roles:
+    - live_state
+  tasks:
+    - name: Scale idle slot to 0
+      ansible.builtin.include_role:
+        name: scale_slot
+      vars:
+        scale_slot: "{{ idle_slot }}"
+        scale_replicas: 0

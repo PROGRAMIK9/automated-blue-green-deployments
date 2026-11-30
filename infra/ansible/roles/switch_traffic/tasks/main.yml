@@ -1,0 +1,43 @@
+# The blue-green switch: patch app-live's selector to `to_slot`, record the release in its
+# annotations, and point app-preview at the slot we left.
+# Vars: to_slot, to_version, from_slot, from_version.
+- name: Announce switch
+  ansible.builtin.debug:
+    msg: "STEP: switching traffic {{ from_slot }} {{ from_version }} -> {{ to_slot }} {{ to_version }}"
+
+- name: Patch app-live selector and release annotations
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: app-live
+        namespace: "{{ namespace }}"
+        annotations: >-
+          {{ dict([
+               (annotation_prefix ~ '/live-slot', to_slot),
+               (annotation_prefix ~ '/live-version', to_version),
+               (annotation_prefix ~ '/previous-slot', from_slot),
+               (annotation_prefix ~ '/previous-version', from_version)
+             ]) }}
+      spec:
+        selector:
+          app: bluegreen
+          slot: "{{ to_slot }}"
+
+- name: Point app-preview at {{ from_slot }}
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: app-preview
+        namespace: "{{ namespace }}"
+      spec:
+        selector:
+          app: bluegreen
+          slot: "{{ from_slot }}"
+
+- name: Announce switched
+  ansible.builtin.debug:
+    msg: "STEP: traffic now on {{ to_slot }} {{ to_version }}"

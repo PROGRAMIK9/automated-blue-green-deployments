@@ -1,0 +1,42 @@
+# Switch traffic back to the previous slot, but only if that slot still has ready pods.
+# Re-reads the live state first, so it is correct even when called right after a switch.
+- name: Read live state
+  ansible.builtin.include_role:
+    name: live_state
+
+- name: Announce rollback
+  ansible.builtin.debug:
+    msg: "STEP: rollback requested ({{ live_slot }} {{ live_version }} -> {{ previous_slot or 'none' }} {{ previous_version }})"
+
+- name: Fail if there is nothing to roll back to
+  ansible.builtin.fail:
+    msg: "REASON: nothing to roll back to (no previous release recorded)"
+  when: previous_slot | length == 0
+
+- name: Read previous slot deployment
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    name: "app-{{ previous_slot }}"
+  register: previous_deploy
+
+- name: Count ready pods in the previous slot
+  ansible.builtin.set_fact:
+    previous_ready: >-
+      {{ (previous_deploy.resources | first | default({})).status.readyReplicas | default(0) | int
+         if previous_deploy.resources | length > 0 else 0 }}
+
+- name: Fail if the previous slot has no ready pods
+  ansible.builtin.fail:
+    msg: >-
+      REASON: no healthy fallback: {{ previous_slot }} has 0 ready pods; traffic left on
+      {{ live_slot }} {{ live_version }}
+  when: previous_ready | int == 0
+
+- name: Switch back
+  ansible.builtin.include_role:
+    name: switch_traffic
+  vars:
+    to_slot: "{{ previous_slot }}"
+    to_version: "{{ previous_version }}"
+    from_slot: "{{ live_slot }}"
+    from_version: "{{ live_version }}"

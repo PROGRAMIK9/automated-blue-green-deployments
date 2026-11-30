@@ -1,0 +1,104 @@
+# Blue-green release of `version` into the idle slot.
+#   deploy -> readiness -> smoke test (app-preview) -> switch app-live -> watch window
+# Never switches unless readiness AND smoke pass. Rolls back automatically if the watch
+# window sees more than error_threshold errors.
+# Extra vars: version (required), fault_crash_on_start, fault_smoke_fail,
+#             fault_fail_after_requests, keep_previous (default true).
+- name: Blue-green release
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  vars:
+    keep_previous: true
+  pre_tasks:
+    - name: Require a version
+      ansible.builtin.fail:
+        msg: "REASON: release needs -e version=<v1|v2|v3|...>"
+      when: version is not defined or (version | string | length) == 0
+  roles:
+    - live_state
+  tasks:
+    - name: Fix release slots
+      ansible.builtin.set_fact:
+        target_slot: "{{ idle_slot }}"
+        old_slot: "{{ live_slot }}"
+        old_version: "{{ live_version }}"
+
+    - name: Announce release
+      ansible.builtin.debug:
+        msg: "STEP: release {{ version }} -> {{ target_slot }} (live: {{ old_slot }} {{ old_version }})"
+
+    - name: Deploy and verify the idle slot (traffic is not touched)
+      block:
+        - name: Deploy
+          ansible.builtin.include_role:
+            name: deploy_slot
+
+        - name: Verify
+          ansible.builtin.include_role:
+            name: verify_slot
+      rescue:
+        - name: Scale the failed slot down
+          ansible.builtin.include_role:
+            name: scale_slot
+          vars:
+            scale_slot: "{{ target_slot }}"
+            scale_replicas: 0
+
+        - name: Abort the release (traffic never moved)
+          ansible.builtin.fail:
+            msg: >-
+              {{ ansible_failed_result.msg if (ansible_failed_result.msg | default('')).startswith('REASON:')
+                 else 'REASON: release failed: ' ~ (ansible_failed_result.msg | default('unknown error')) }}
+
+    - name: Switch traffic
+      ansible.builtin.include_role:
+        name: switch_traffic
+      vars:
+        to_slot: "{{ target_slot }}"
+        to_version: "{{ version }}"
+        from_slot: "{{ old_slot }}"
+        from_version: "{{ old_version }}"
+
+    - name: Free the old slot immediately (keep_previous=false)
+      ansible.builtin.include_role:
+        name: scale_slot
+      vars:
+        scale_slot: "{{ old_slot }}"
+        scale_replicas: 0
+      when: not (keep_previous | bool)
+
+    - name: Watch the new version under real traffic
+      ansible.builtin.include_role:
+        name: monitor
+
+    - name: Roll back if the watch window saw too many errors
+      when: watch_error_ratio | float > error_threshold | float
+      block:
+        - name: Announce automatic rollback
+          ansible.builtin.debug:
+            msg: "STEP: errors above {{ (error_threshold | float * 100) | int }}% -> automatic rollback"
+
+        - name: Roll back
+          ansible.builtin.include_role:
+            name: rollback
+
+        - name: Scale the failed slot down
+          ansible.builtin.include_role:
+            name: scale_slot
+          vars:
+            scale_slot: "{{ target_slot }}"
+            scale_replicas: 0
+
+        - name: Report the rolled-back release
+          ansible.builtin.fail:
+            msg: >-
+              REASON: post-switch errors {{ (watch_error_ratio | float * 100) | round(1) }}% >
+              {{ (error_threshold | float * 100) | int }}%; rolled back to {{ old_slot }} {{ old_version }}
+
+    - name: Announce success
+      ansible.builtin.debug:
+        msg: "STEP: release complete -> {{ target_slot }} {{ version }} live{{ '' if keep_previous | bool else ' (old slot freed)' }}"

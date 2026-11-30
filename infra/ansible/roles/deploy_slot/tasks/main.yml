@@ -1,0 +1,29 @@
+# Deploy `version` (with any fault switches) into `target_slot`, and point app-preview at it
+# so it can be smoke-tested before any user traffic reaches it.
+- name: Announce deploy
+  ansible.builtin.debug:
+    msg: "STEP: deploying {{ version }} to {{ target_slot }}{{ ' (faults: ' ~ _faults | join(', ') ~ ')' if _faults else '' }}"
+  vars:
+    _faults: >-
+      {{ (['crash_on_start'] if fault_crash_on_start | bool else [])
+         + (['smoke_fail'] if fault_smoke_fail | bool else [])
+         + (['fail_after_requests=' ~ fault_fail_after_requests] if fault_fail_after_requests | int > 0 else []) }}
+
+- name: Apply deployment app-{{ target_slot }}
+  kubernetes.core.k8s:
+    definition: "{{ lookup('ansible.builtin.template', templates_dir ~ '/deployment.yaml.j2') | from_yaml }}"
+  vars:
+    slot: "{{ target_slot }}"
+
+- name: Point app-preview at {{ target_slot }}
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: app-preview
+        namespace: "{{ namespace }}"
+      spec:
+        selector:
+          app: bluegreen
+          slot: "{{ target_slot }}"

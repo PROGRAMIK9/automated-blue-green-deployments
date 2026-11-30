@@ -1,0 +1,41 @@
+# Chaos: delete one random ready pod in the live slot. Kubernetes should replace it.
+- name: Kill a live pod
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  roles:
+    - live_state
+  tasks:
+    - name: List live pods
+      kubernetes.core.k8s_info:
+        kind: Pod
+        label_selectors:
+          - "app=bluegreen"
+          - "slot={{ live_slot }}"
+      register: live_pods
+
+    - name: Pick a ready pod
+      ansible.builtin.set_fact:
+        ready_pods: "{{ live_pods.resources | ready_pod_names }}"
+
+    - name: Fail if no pod can be killed
+      ansible.builtin.fail:
+        msg: "REASON: no ready pods in live slot {{ live_slot }}"
+      when: ready_pods | length == 0
+
+    - name: Delete the pod
+      kubernetes.core.k8s:
+        kind: Pod
+        name: "{{ victim }}"
+        state: absent
+        wait: false
+      vars:
+        victim: "{{ ready_pods | random }}"
+      register: killed
+
+    - name: Announce kill
+      ansible.builtin.debug:
+        msg: "STEP: killed {{ killed.result.metadata.name | default('a pod') }} in {{ live_slot }}; Kubernetes will replace it"
