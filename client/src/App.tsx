@@ -1,122 +1,79 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { isOutage, readyCount } from './net/reducer'
+import { useBackend } from './net/useBackend'
+import { OutageBanner } from './ui/OutageBanner'
+import { RouteLamp } from './ui/RouteLamp'
+import { RunLog } from './ui/RunLog'
+import { ScenarioPanel } from './ui/ScenarioPanel'
+import { StatsBar } from './ui/StatsBar'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const state = useBackend()
+  const cluster = state.cluster
+  const clusterReady = !!cluster?.reachable && !!cluster.live?.slot
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+    <div
+      className="grid gap-4 p-4 max-[1100px]:grid-cols-1 min-[1101px]:h-screen min-[1101px]:grid-cols-[minmax(0,1fr)_400px] min-[1101px]:grid-rows-[auto_minmax(0,1fr)]"
+    >
+      <header className="col-span-full flex flex-wrap items-center gap-x-8 gap-y-3 border-b-2 border-enamel-edge pb-3">
         <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
+          <h1 className="font-cond text-step-3 leading-none font-bold">Blue-Green Live</h1>
+          <p className="text-step--1 text-ink-soft">Kubernetes traffic switching, driven by Ansible</p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+        <RouteLamp cluster={cluster} />
+        <p
+          role="status"
+          className={`flex items-center gap-2 text-step--1 min-[1101px]:ml-auto before:size-[9px] before:rounded-full before:content-[''] ${
+            state.connected ? 'text-ink-soft before:bg-slot-green' : 'text-fail-ink before:bg-fail'
+          }`}
         >
-          Count is {count}
-        </button>
-      </section>
+          {state.connected ? 'Connected to server' : 'Reconnecting to server…'}
+        </p>
+      </header>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <main className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-3">
+        <div
+          aria-label="Live traffic view"
+          className="relative grid min-h-[360px] place-items-center overflow-hidden rounded-panel border-6 border-enamel-deep bg-stage text-stage-ink shadow-[inset_0_0_0_1px_var(--color-enamel-edge)]"
+        >
+          {isOutage(state) && <OutageBanner cluster={cluster} stats={state.stats} />}
+          <StagePlaceholder state={state} clusterReady={clusterReady} />
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <StatsBar stats={state.stats} live={cluster?.live ?? null} load={state.load} />
+      </main>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {/* Scenarios scroll on their own; the Ansible log stays pinned in view during a run. */}
+      <aside className="flex min-h-0 flex-col gap-4">
+        <div className="min-h-0 flex-1 pr-1 min-[1101px]:overflow-y-auto">
+          <ScenarioPanel scenarios={state.scenarios} run={state.run} clusterReady={clusterReady} />
+        </div>
+        <div className="flex-none border-t-2 border-enamel-edge pt-3 pr-1 min-[1101px]:max-h-[48%] min-[1101px]:overflow-y-auto">
+          <RunLog run={state.run} steps={state.steps} log={state.log} />
+        </div>
+      </aside>
+    </div>
   )
 }
 
-export default App
+// Replaced by the 3D scene in Task 8.
+function StagePlaceholder({ state, clusterReady }: { state: ReturnType<typeof useBackend>; clusterReady: boolean }) {
+  const message = 'max-w-[44ch] p-6 text-center text-step-1 text-stage-dim'
+  if (!state.connected)
+    return <p className={message}>Can't reach the control-panel server on port 8000. Start it, and this page reconnects on its own.</p>
+  if (!clusterReady) return <p className={message}>The cluster isn't running. Press “Set up cluster” to create it.</p>
+  return (
+    <div className="flex gap-12">
+      {(['blue', 'green'] as const).map((slot) => (
+        <div
+          key={slot}
+          className={`grid min-w-40 gap-1 rounded-panel border-2 p-5 font-cond text-step-2 ${
+            slot === 'blue' ? 'border-slot-blue' : 'border-slot-green'
+          }`}
+        >
+          <span>{slot === 'blue' ? 'Blue' : 'Green'}</span>
+          <span>{readyCount(state.cluster, slot)} ready</span>
+        </div>
+      ))}
+    </div>
+  )
+}

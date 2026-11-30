@@ -1,32 +1,33 @@
-# React + TypeScript + Vite
+# Client: Blue-Green Live dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The browser dashboard for the blue-green demo, built with React, TypeScript, Vite and Tailwind CSS. The 3D traffic view uses Three.js.
 
-Currently, two official plugins are available:
+It connects to the control-panel server (`server/`, port 8000) over one WebSocket. It shows:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- which slot is carrying traffic (the route lamps in the header);
+- live traffic numbers (requests per second, success rate, where requests went);
+- the scenario buttons, greyed out with a reason when they can't run;
+- each step Ansible takes, as it happens.
 
-## React Compiler
+## Commands
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+bun install      # once
+bun run dev      # http://localhost:5173 (proxies /api and /ws to 127.0.0.1:8000)
+bun run test     # unit tests (vitest)
+bun run build    # type-check and production build
+bun run lint     # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Start the server first (`cd ../server && uv run uvicorn app.api:app --port 8000`). If the server isn't running, the page says so and reconnects on its own.
+
+## Layout
+
+| Path | What it does |
+|---|---|
+| `src/net/types.ts` | Data shapes, mirroring `server/app/models.py` |
+| `src/net/reducer.ts` | Turns server events into page state; decides when it's an outage |
+| `src/net/useBackend.ts` | The WebSocket connection, with automatic reconnect |
+| `src/net/api.ts` | Starting scenarios and switching test traffic on/off |
+| `src/ui/` | Header route lamps, scenario buttons, Ansible log, traffic numbers, outage banner |
+| `src/index.css` | Design tokens (colours, type scale) as a Tailwind `@theme` |
