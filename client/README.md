@@ -30,4 +30,5 @@ Start the server first (`cd ../server && uv run uvicorn app.api:app --port 8000`
 | `src/net/useBackend.ts` | The WebSocket connection, with automatic reconnect |
 | `src/net/api.ts` | Starting scenarios and switching test traffic on/off |
 | `src/ui/` | Header route lamps, scenario buttons, Ansible log, traffic numbers, outage banner |
+| `src/scene/` | The 3D view (three.js via React Three Fiber): users, gateways, slot zones, node platforms, pods, one particle per real request |
 | `src/index.css` | Design tokens (colours, type scale) as a Tailwind `@theme` |

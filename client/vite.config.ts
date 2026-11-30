@@ -9,6 +9,8 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react(), tailwindcss()],
+  // three.js alone is ~900 kB; it is already split into its own lazily loaded chunk (the 3D scene).
+  build: { chunkSizeWarningLimit: 1100 },
   server: {
     // The control-panel server (server/) runs on 8000.
     proxy: {

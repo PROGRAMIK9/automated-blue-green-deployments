@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Step } from '../net/reducer'
 import type { RunView } from '../net/types'
 import { PANEL_HEADING } from './ScenarioPanel'
@@ -23,8 +23,18 @@ const TRACK =
   'bg-[linear-gradient(var(--color-ink),var(--color-ink))] bg-[length:2px_100%] bg-[position:8px_0] bg-no-repeat'
 
 
-function status(run: RunView): { label: string; kind: string } {
-  const end = run.finished_at ?? Date.now() / 1000
+/** Current time in seconds, ticking once a second (keeps "Running for N s" live). */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now() / 1000)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+function status(run: RunView, now: number): { label: string; kind: string } {
+  const end = run.finished_at ?? now
   const secs = `${Math.max(0, Math.round(end - run.started_at))} s`
   if (run.finished_at === null) return { label: `Running for ${secs}`, kind: 'running' }
   if (run.ok) return { label: `Succeeded in ${secs}`, kind: 'ok' }
@@ -33,6 +43,7 @@ function status(run: RunView): { label: string; kind: string } {
 
 export function RunLog({ run, steps, log }: Props) {
   const listRef = useRef<HTMLOListElement>(null)
+  const now = useNow()
 
   useEffect(() => {
     const list = listRef.current
@@ -56,7 +67,7 @@ export function RunLog({ run, steps, log }: Props) {
     )
   }
 
-  const { label, kind } = status(run)
+  const { label, kind } = status(run, now)
   const visible = steps.filter((s) => s.kind !== 'task')
   const last = visible.length - 1
 
@@ -90,7 +101,15 @@ export function RunLog({ run, steps, log }: Props) {
             </li>
           ),
         )}
-        {visible.length === 0 && <li className="py-1 text-step--1 text-ink-soft">Starting Ansible…</li>}
+        {visible.length === 0 && (
+          <li className="py-1 text-step--1 text-ink-soft">
+            {kind === 'running' && now - run.started_at > 3
+              ? 'This page opened partway through the run. New steps will appear here as they happen.'
+              : kind === 'running'
+                ? 'Starting Ansible…'
+                : 'This run finished before the page opened.'}
+          </li>
+        )}
       </ol>
       <details className="mt-2.5 text-step--1">
         <summary className="cursor-pointer text-ink-soft">Show raw Ansible output ({log.length} lines)</summary>

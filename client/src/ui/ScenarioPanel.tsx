@@ -84,7 +84,8 @@ export function ScenarioPanel({ scenarios, run, clusterReady }: Props) {
               {items.map((s) => (
                 <li key={s.id}>
                   <ScenarioButton
-                    scenario={s}
+                    // While running, show what was started (the computed title moves on once traffic switches).
+                    scenario={running === s.id && run ? { ...s, title: run.title } : s}
                     running={running === s.id}
                     pending={pending === s.id}
                     onStart={() => start(s)}

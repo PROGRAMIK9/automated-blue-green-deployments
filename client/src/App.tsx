@@ -1,10 +1,14 @@
-import { isOutage, readyCount } from './net/reducer'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { isOutage } from './net/reducer'
 import { useBackend } from './net/useBackend'
 import { OutageBanner } from './ui/OutageBanner'
 import { RouteLamp } from './ui/RouteLamp'
 import { RunLog } from './ui/RunLog'
 import { ScenarioPanel } from './ui/ScenarioPanel'
 import { StatsBar } from './ui/StatsBar'
+
+// three.js is large: load the 3D scene in its own chunk.
+const Scene = lazy(() => import('./scene/Scene').then((m) => ({ default: m.Scene })))
 
 export default function App() {
   const state = useBackend()
@@ -37,7 +41,17 @@ export default function App() {
           className="relative grid min-h-[360px] place-items-center overflow-hidden rounded-panel border-6 border-enamel-deep bg-stage text-stage-ink shadow-[inset_0_0_0_1px_var(--color-enamel-edge)]"
         >
           {isOutage(state) && <OutageBanner cluster={cluster} stats={state.stats} />}
-          <StagePlaceholder state={state} clusterReady={clusterReady} />
+          {state.connected && clusterReady && cluster ? (
+            <Suspense fallback={<StageMessage>Loading the 3D view…</StageMessage>}>
+              <Scene cluster={cluster} recent={state.recent} />
+            </Suspense>
+          ) : (
+            <StageMessage>
+              {!state.connected
+                ? "Can't reach the control-panel server on port 8000. Start it, and this page reconnects on its own."
+                : 'The cluster isn\'t running. Press “Set up cluster” to create it.'}
+            </StageMessage>
+          )}
         </div>
         <StatsBar stats={state.stats} live={cluster?.live ?? null} load={state.load} />
       </main>
@@ -55,25 +69,6 @@ export default function App() {
   )
 }
 
-// Replaced by the 3D scene in Task 8.
-function StagePlaceholder({ state, clusterReady }: { state: ReturnType<typeof useBackend>; clusterReady: boolean }) {
-  const message = 'max-w-[44ch] p-6 text-center text-step-1 text-stage-dim'
-  if (!state.connected)
-    return <p className={message}>Can't reach the control-panel server on port 8000. Start it, and this page reconnects on its own.</p>
-  if (!clusterReady) return <p className={message}>The cluster isn't running. Press “Set up cluster” to create it.</p>
-  return (
-    <div className="flex gap-12">
-      {(['blue', 'green'] as const).map((slot) => (
-        <div
-          key={slot}
-          className={`grid min-w-40 gap-1 rounded-panel border-2 p-5 font-cond text-step-2 ${
-            slot === 'blue' ? 'border-slot-blue' : 'border-slot-green'
-          }`}
-        >
-          <span>{slot === 'blue' ? 'Blue' : 'Green'}</span>
-          <span>{readyCount(state.cluster, slot)} ready</span>
-        </div>
-      ))}
-    </div>
-  )
+function StageMessage({ children }: { children: ReactNode }) {
+  return <p className="max-w-[44ch] p-6 text-center text-step-1 text-stage-dim">{children}</p>
 }
