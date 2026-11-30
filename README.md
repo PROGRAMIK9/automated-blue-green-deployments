@@ -6,7 +6,7 @@ Two identical environments (Blue and Green) run on Kubernetes. One Service sends
 
 ## Read the guide
 
-**[docs/guide/blue-green-guide.pdf](docs/guide/blue-green-guide.pdf)**: the complete guide (83 pages, plain language). It covers what the project is, every part of the code, all eight scenarios, how to set it up from scratch, testing, troubleshooting, the design decisions, and how to explain it in a viva.
+**[docs/guide/blue-green-guide.pdf](docs/guide/blue-green-guide.pdf)**: the complete guide (78 pages, plain language). It covers what the project is, every part of the code, all eight scenarios, how to set it up from scratch, testing, troubleshooting, the design decisions, and how to explain it in a viva.
 
 ## Quick start
 
