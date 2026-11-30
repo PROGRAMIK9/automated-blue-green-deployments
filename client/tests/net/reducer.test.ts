@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { initialState, isOutage, MAX_LOG, MAX_RECENT, reduce, type AppState } from './reducer'
-import type { ClusterState, PodView, RequestResult, RunView, ServerEvent } from './types'
+import { initialState, isOutage, MAX_LOG, MAX_RECENT, reduce, type AppState } from '../../src/net/reducer'
+import type { ClusterState, PodView, RequestResult, RunView, ServerEvent } from '../../src/net/types'
 
 const run = (over: Partial<RunView> = {}): RunView => ({
   id: 'r1', scenario_id: 'release', title: 'Release v2 → Green', started_at: 1,

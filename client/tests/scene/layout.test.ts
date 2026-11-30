@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { PodView } from '../net/types'
-import { layoutPods, nodePlatforms, PLATFORM_HALF_WIDTH, slotZoneCenter } from './layout'
+import type { PodView } from '../../src/net/types'
+import { layoutPods, nodePlatforms, PLATFORM_HALF_WIDTH, slotZoneCenter } from '../../src/scene/layout'
 
 const pod = (name: string, slot: string, node: string | null = 'bluegreen-worker'): PodView => ({
   name, slot, version: 'v1', node, phase: 'ready', restarts: 0,
