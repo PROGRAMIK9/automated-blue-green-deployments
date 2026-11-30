@@ -4,9 +4,9 @@ Two identical environments (Blue and Green) run on Kubernetes. One Service sends
 
 **Technologies:** Docker · Kubernetes (kind) · Ansible · Python (FastAPI) · React · TypeScript · Three.js · Tailwind CSS · Git
 
-## Read the guide
+## The guide
 
-**[docs/guide/blue-green-guide.pdf](docs/guide/blue-green-guide.pdf)**: the complete guide (78 pages, plain language). It covers what the project is, every part of the code, all eight scenarios, how to set it up from scratch, testing, troubleshooting, the design decisions, and how to explain it in a viva.
+A complete plain-language guide (Typst, with architecture diagrams) explains every part of the project, all eight scenarios, setup, testing and design decisions. It lives in `docs/guide/` on the author's machine and is **not tracked in Git**. Build it with `typst compile docs/guide/main.typ docs/guide/blue-green-guide.pdf`.
 
 ## Quick start
 
@@ -36,7 +36,6 @@ cd client && bun install && bun run dev
 | `infra/scripts/e2e.sh` | End-to-end test of every scenario on the real cluster |
 | `server/` | Control-panel server: real traffic, cluster watcher, Ansible runner |
 | `client/` | Dashboard with the live 3D traffic view |
-| `docs/guide/` | The guide (Typst source and PDF) |
 
 ## Tests
 
@@ -48,4 +47,3 @@ cd client && bun run test            # 18
 bash infra/scripts/e2e.sh            # 38 checks on the real cluster
 ```
 
-Rebuild the guide with `typst compile docs/guide/main.typ docs/guide/blue-green-guide.pdf`.
