@@ -163,14 +163,6 @@ uv run ansible-playbook playbooks/status.yml
 
 The end-to-end script runs on the real cluster. After every step it checks three things: the Service selector, the release annotations, and real responses from the app.
 
-## The guide
-
-A full plain-language guide (Typst, with architecture diagrams) explains every file, every scenario, setup, testing and the design decisions. It lives in `docs/guide/` on the author's machine and is **not tracked in Git**. Build it with:
-
-```bash
-typst compile docs/guide/main.typ docs/guide/blue-green-guide.pdf
-```
-
 ---
 
 <p align="center">
