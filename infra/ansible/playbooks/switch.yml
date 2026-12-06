@@ -1,0 +1,59 @@
+# Manual blue-green switch: point app-live at the other slot, with no deploy or smoke test.
+# Use it to flip traffic between two versions that are already running.
+#   uv run ansible-playbook playbooks/switch.yml                    # flip to the idle slot
+#   uv run ansible-playbook playbooks/switch.yml -e switch_to=green # or name the slot
+# Refuses to switch to a slot that has no ready pods (that would be an outage).
+- name: Switch live traffic
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+      namespace: "{{ namespace }}"
+  roles:
+    - live_state
+  tasks:
+    - name: Pick the target slot
+      ansible.builtin.set_fact:
+        switch_target: "{{ switch_to | default(idle_slot) }}"
+
+    - name: Fail on an unknown slot
+      ansible.builtin.fail:
+        msg: "REASON: unknown slot '{{ switch_target }}' (expected one of {{ slots | join(', ') }})"
+      when: switch_target not in slots
+
+    - name: Fail if the slot is already live
+      ansible.builtin.fail:
+        msg: "REASON: {{ switch_target }} is already live ({{ live_version }})"
+      when: switch_target == live_slot
+
+    - name: Read target slot deployment
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        name: "app-{{ switch_target }}"
+      register: target_deploy
+
+    - name: Read target readiness and version
+      ansible.builtin.set_fact:
+        target_ready: "{{ (target_deploy.resources | first).status.readyReplicas | default(0) | int if target_deploy.resources else 0 }}"
+        target_version: "{{ (target_deploy.resources | first).metadata.labels.version | default('') if target_deploy.resources else '' }}"
+
+    - name: Fail if the target slot has no ready pods
+      ansible.builtin.fail:
+        msg: >-
+          REASON: {{ switch_target }} has 0 ready pods; deploy it first (release.yml).
+          Traffic left on {{ live_slot }} {{ live_version }}
+      when: target_ready | int == 0
+
+    - name: Switch
+      ansible.builtin.include_role:
+        name: switch_traffic
+      vars:
+        to_slot: "{{ switch_target }}"
+        to_version: "{{ target_version }}"
+        from_slot: "{{ live_slot }}"
+        from_version: "{{ live_version }}"
+
+    - name: Announce done
+      ansible.builtin.debug:
+        msg: "STEP: switch complete -> {{ switch_target }} {{ target_version }} live ({{ target_ready }} ready pods)"
