@@ -1,0 +1,8 @@
+# kubectl apply -k infra/k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - blue-deployment.yaml
+  - green-deployment.yaml
+  - services.yaml

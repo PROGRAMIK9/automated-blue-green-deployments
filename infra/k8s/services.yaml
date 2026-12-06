@@ -1,0 +1,48 @@
+# The two Services. Rendered from infra/ansible/templates/service.yaml.j2.
+#
+#   app-live    :30080  what users hit. Its `slot` selector IS the blue-green switch.
+#   app-preview :30081  points at the idle slot, for testing before the switch.
+#
+# The annotations record the release (Ansible's live_state role reads them), so the
+# playbooks keep working on a cluster set up from these files.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-live
+  namespace: bluegreen
+  labels:
+    app: bluegreen
+  annotations:
+    bluegreen.rvce/live-slot: blue
+    bluegreen.rvce/live-version: v1
+    bluegreen.rvce/previous-slot: ""
+    bluegreen.rvce/previous-version: ""
+spec:
+  type: NodePort
+  selector:
+    app: bluegreen
+    slot: blue
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-preview
+  namespace: bluegreen
+  labels:
+    app: bluegreen
+  annotations: {}
+spec:
+  type: NodePort
+  selector:
+    app: bluegreen
+    slot: green
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30081

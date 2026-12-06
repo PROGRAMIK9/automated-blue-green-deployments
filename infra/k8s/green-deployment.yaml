@@ -1,0 +1,75 @@
+# Green slot running v2. Rendered from infra/ansible/templates/deployment.yaml.j2
+# (slot=green, version=v2, no faults) so it can be applied by hand with kubectl.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-green
+  namespace: bluegreen
+  labels:
+    app: bluegreen
+    slot: green
+    version: v2
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: bluegreen
+      slot: green
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: bluegreen
+        slot: green
+        version: v2
+    spec:
+      terminationGracePeriodSeconds: 5
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: bluegreen
+              slot: green
+      containers:
+        - name: app
+          image: bluegreen-app:v2
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: SLOT
+              value: "green"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: CRASH_ON_START
+              value: "false"
+            - name: SMOKE_FAIL
+              value: "false"
+            - name: FAIL_AFTER_REQUESTS
+              value: "0"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
